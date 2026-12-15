@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>hotseat status</title>
+<meta name="description" content="Is hotseat working right now? Live checks and incident updates.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  /* hotseat colours only: black, greys, white and the one accent (--hot). */
+  :root {
+    --bg: #000000;
+    --fg: #ffffff;
+    --muted: #a1a1aa;
+    --faint: #71717a;
+    --surface: #1c1c22;
+    --raised: #2a2a32;
+    --hot: oklch(0.68 0.24 28);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  body { min-height: 100dvh; display: flex; flex-direction: column; }
+  main { width: 100%; max-width: 680px; margin: 0 auto; padding: 0 20px; flex: 1; }
+  header { display: flex; align-items: baseline; justify-content: space-between; padding: 28px 0 0; }
+  .wordmark { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--fg); text-decoration: none; }
+  .wordmark span { color: var(--muted); font-weight: 500; margin-left: 8px; }
+  header a.back { color: var(--muted); font-size: 15px; text-decoration: none; }
+  header a.back:hover { color: var(--fg); }
+
+  .now { margin: 56px 0 40px; }
+  .now h1 { font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 10px; text-wrap: balance; display: flex; align-items: center; gap: 14px; }
+  .now p { margin: 0; color: var(--muted); font-size: 15px; line-height: 22px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--raised); }
+  .dot.up { background: var(--fg); }
+  .dot.down { background: var(--hot); }
+
+  section { margin: 0 0 44px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 12px; }
+
+  .parts { border-top: 1px solid var(--surface); }
+  .part { padding: 18px 0; border-bottom: 1px solid var(--surface); }
+  .part .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .part .name { font-size: 17px; font-weight: 500; }
+  .part .what { color: var(--faint); font-size: 13px; margin-top: 3px; }
+  .state { font-size: 15px; color: var(--muted); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .state.down { color: var(--hot); font-weight: 600; }
+  .state .dot { width: 8px; height: 8px; box-shadow: none; }
+  .bars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 14px; }
+  .bar { height: 26px; border-radius: 3px; background: var(--raised); }
+  .bar.ok { background: #3f3f46; }
+  .bar.bad { background: var(--hot); }
+  .bar.none { background: var(--surface); }
+  .scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 12px; margin-top: 6px; }
+
+  .incident { padding: 20px 0; border-top: 1px solid var(--surface); }
+  .incident:last-child { border-bottom: 1px solid var(--surface); }
+  .incident h3 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+  .incident.open h3 { color: var(--hot); }
+  .incident .when { color: var(--faint); font-size: 13px; margin-bottom: 12px; }
+  .update { display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding: 6px 0; font-size: 15px; line-height: 22px; }
+  .update .label { color: var(--muted); font-weight: 600; }
+  .update .t { color: var(--faint); font-size: 13px; display: block; font-weight: 400; }
+  .empty { color: var(--muted); font-size: 15px; padding: 18px 0; border-top: 1px solid var(--surface); border-bottom: 1px solid var(--surface); }
+
+  footer { max-width: 680px; width: 100%; margin: 0 auto; padding: 24px 20px 40px; color: var(--faint); font-size: 13px; line-height: 20px; }
+  footer a { color: var(--muted); }
+  @media (max-width: 480px) {
+    .now { margin: 40px 0 32px; }
+    .now h1 { font-size: 28px; line-height: 34px; }
+    .update { grid-template-columns: 1fr; gap: 2px; }
+    .bars { gap: 2px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dot, .state, .bar { transition: background-color .3s ease-out, color .3s ease-out; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="wordmark" href="https://app.hotseat.global/">hotseat<span>status</span></a>
+    <a class="back" href="https://app.hotseat.global/">Back to hotseat</a>
+  </header>
+
+  <div class="now" aria-live="polite">
+    <h1><span class="dot" id="nowDot"></span><span id="nowTitle">Checking hotseat…</span></h1>
+    <p id="nowText">Checking each part of hotseat from your browser now.</p>
+  </div>
+
+  <section aria-labelledby="partsTitle">
+    <h2 id="partsTitle">Each part, and the last 30 days</h2>
+    <div class="parts" id="parts"></div>
+  </section>
+
+  <section aria-labelledby="incTitle">
+    <h2 id="incTitle">Incidents</h2>
+    <div id="incidents"><div class="empty">Loading…</div></div>
+  </section>
+</main>
+<footer>
+  The checks above run in your browser when you open this page. A separate check outside hotseat runs about every 5 minutes and records every problem in the last 30 days.
+  This page is hosted apart from hotseat, so it keeps working if hotseat is down. Questions: <a href="mailto:support@hotseat.agency">support@hotseat.agency</a>
+</footer>
+
+<script>
+(() => {
+  // The parts people see. Each is checked from the visitor's browser now, and
+  // from outside every ~5 minutes (history.json, written by the GitHub check).
+  const PARTS = [
+    { id: "app", name: "App and website", what: "Signing in, profiles, the brand portal", url: "https://app.hotseat.global/", kind: "reach" },
+    { id: "core", name: "Live seats and background work", what: "Database, seat turns, notifications, emails", url: "https://app.hotseat.global/api/public/health", kind: "health" },
+    { id: "updates", name: "App updates", what: "New versions reaching the iPhone app", url: "https://hotseat-updates.dane-6f4.workers.dev/", kind: "reach" },
+  ];
+  const DAYS = 30;
+  const LABEL = { investigating: "Looking into it", identified: "Cause found", monitoring: "Fixed, watching", resolved: "Resolved" };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  // "up" or "down" for one part, checked from this browser. `outside` is the
+  // outside check's latest state, used when the browser can reach the health
+  // check but isn't allowed to read its answer.
+  async function check(p, outside) {
+    const reach = async () => {
+      // A cross-site request we can't read, but it only succeeds if the server answered.
+      await fetch(p.url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(12000) });
+    };
+    if (p.kind === "health") {
+      try {
+        const r = await fetch(p.url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+        return r.ok ? "up" : "down";
+      } catch {
+        try { await reach(); return outside || "up"; } catch { return "down"; }
+      }
+    }
+    try { await reach(); return "up"; } catch { return "down"; }
+  }
+
+  // Days (oldest first) on which the outside check saw the part down.
+  function dayBars(history, partId) {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DAYS - 1));
+    const events = history.filter((e) => e.part === partId).sort((a, b) => a.t.localeCompare(b.t));
+    const first = history.length ? new Date(history[0].t) : null;
+    const out = [];
+    for (let i = 0; i < DAYS; i++) {
+      const d0 = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const d1 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1);
+      if (!first || d1 <= first) { out.push({ cls: "none", label: "No checks yet" }); continue; }
+      // State at the start of the day, then any change during it.
+      let state = "up";
+      for (const e of events) { if (new Date(e.t) < d0) state = e.state; else break; }
+      let bad = state === "down";
+      for (const e of events) { const t = new Date(e.t); if (t >= d0 && t < d1 && e.state === "down") bad = true; }
+      out.push({ cls: bad ? "bad" : "ok", label: bad ? "Problem recorded" : "No problems" , day: d0 });
+    }
+    return out;
+  }
+
+  function renderParts(states, history) {
+    $("parts").innerHTML = PARTS.map((p) => {
+      const s = states[p.id];
+      const bars = dayBars(history, p.id).map((b) =>
+        `<div class="bar ${b.cls}" title="${b.day ? esc(b.day.toLocaleDateString(undefined, { day: "numeric", month: "short" })) + ": " : ""}${b.label}"></div>`).join("");
+      const stateHtml = s === undefined
+        ? `<span class="state"><span class="dot"></span>Checking</span>`
+        : s === "up"
+          ? `<span class="state"><span class="dot up"></span>Working</span>`
+          : `<span class="state down"><span class="dot down"></span>Not working</span>`;
+      return `<div class="part"><div class="row"><div><div class="name">${esc(p.name)}</div><div class="what">${esc(p.what)}</div></div>${stateHtml}</div>
+        <div class="bars" aria-label="Last 30 days for ${esc(p.name)}">${bars}</div>
+        <div class="scale"><span>30 days ago</span><span>Today</span></div></div>`;
+    }).join("");
+  }
+
+  function renderIncidents(list) {
+    const cutoff = Date.now() - DAYS * 864e5;
+    const shown = list
+      .filter((i) => i.status !== "resolved" || new Date(i.resolved || i.started).getTime() > cutoff)
+      .sort((a, b) => b.started.localeCompare(a.started));
+    if (!shown.length) { $("incidents").innerHTML = `<div class="empty">No incidents in the last 30 days.</div>`; return; }
+    $("incidents").innerHTML = shown.map((i) => {
+      const open = i.status !== "resolved";
+      const ups = [...i.updates].sort((a, b) => b.t.localeCompare(a.t)).map((u) =>
+        `<div class="update"><div class="label">${esc(LABEL[u.status] || u.status)}<span class="t">${esc(fmt(u.t))}</span></div><div>${esc(u.text)}</div></div>`).join("");
+      const when = open ? `Started ${esc(fmt(i.started))}` : `${esc(fmt(i.started))} to ${esc(fmt(i.resolved))}`;
+      return `<div class="incident${open ? " open" : ""}"><h3>${esc(i.title)}</h3><div class="when">${when}</div>${ups}</div>`;
+    }).join("");
+  }
+
+  function renderNow(states, incidents) {
+    const open = incidents.filter((i) => i.status !== "resolved");
+    const down = PARTS.filter((p) => states[p.id] === "down");
+    const dot = $("nowDot");
+    if (open.length) {
+      dot.className = "dot down";
+      $("nowTitle").textContent = open[0].title;
+      $("nowText").textContent = "We know about this and we're on it. Updates are below.";
+    } else if (down.length) {
+      dot.className = "dot down";
+      $("nowTitle").textContent = down.length === PARTS.length ? "hotseat isn't reachable right now" : `${down.map((p) => p.name).join(" and ")} isn't working right now`;
+      $("nowText").textContent = "This could also be your connection. If it lasts more than a few minutes, we're already looking into it.";
+    } else {
+      dot.className = "dot up";
+      $("nowTitle").textContent = "Everything is working";
+      $("nowText").textContent = `Checked from your browser at ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`;
+    }
+  }
+
+  async function load(path, fallback) {
+    try { const r = await fetch(path, { cache: "no-store" }); return r.ok ? await r.json() : fallback; } catch { return fallback; }
+  }
+
+  async function run() {
+    const [history, incidents] = await Promise.all([load("history.json", []), load("incidents.json", [])]);
+    const states = {};
+    renderParts(states, history);
+    renderIncidents(incidents);
+    const latest = (id) => [...history].reverse().find((e) => e.part === id)?.state;
+    await Promise.all(PARTS.map(async (p) => { states[p.id] = await check(p, latest(p.id)); renderParts(states, history); }));
+    renderNow(states, incidents);
+  }
+  run();
+  setInterval(run, 60000);
+})();
+</script>
+</body>
+</html>
