@@ -25,8 +25,10 @@ const file = new URL("../history.json", import.meta.url);
 const history = JSON.parse(readFileSync(file, "utf8"));
 const now = new Date().toISOString();
 let changed = false;
+const down = [];
 for (const p of PARTS) {
   const s = await state(p);
+  if (s === "down") down.push(p.id);
   const last = [...history].reverse().find((e) => e.part === p.id);
   console.log(p.id, s, last ? `(was ${last.state})` : "(first check)");
   if (!last || last.state !== s) {
@@ -41,3 +43,10 @@ const kept = history.filter((e, i, all) => {
   return !all.slice(i + 1).some((x) => x.part === e.part && new Date(x.t).getTime() < cutoff);
 });
 if (changed || kept.length !== history.length) writeFileSync(file, JSON.stringify(kept, null, 1) + "\n");
+
+// A part down fails the run after the history is saved (check.yml), so GitHub
+// emails the owner: this is hotseat's outside uptime alert (LAUNCH 5.2).
+if (process.env.GITHUB_OUTPUT) {
+  const { appendFileSync } = await import("node:fs");
+  appendFileSync(process.env.GITHUB_OUTPUT, `down=${down.join(",")}\n`);
+}

@@ -1,12 +1,13 @@
 name: Outside check
 
-# Checks hotseat from outside (GitHub, not Cloudflare or Supabase) about every
-# 5 minutes. Writes to history.json only when a part changes state, so the
-# status page can show the last 30 days without a commit every run. No secrets:
-# it only calls hotseat's public addresses.
+# Checks hotseat from outside (GitHub, not Cloudflare or Supabase) every 5
+# minutes. Started by Google Cloud Scheduler (job "hotseat-status-check"), because
+# GitHub's own timer ran this "every 5 minutes" check only a few times a day
+# (15 Dec 2026). Writes to history.json only when a part changes state, so the
+# status page can show the last 30 days without a commit every run. A part down
+# fails the run, and GitHub emails the owner: hotseat's outside uptime alert.
+# No secrets: it only calls hotseat's public addresses.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check and record changes
+        id: check
         run: node scripts/check.mjs
       - name: Save changes
         run: |
@@ -33,3 +35,8 @@ jobs:
           git commit -m "Outside check: state change"
           git pull --rebase -q
           git push -q
+      - name: Alert if a part is down
+        if: steps.check.outputs.down != ''
+        run: |
+          echo "Down: ${{ steps.check.outputs.down }}"
+          exit 1
