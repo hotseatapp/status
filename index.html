@@ -73,6 +73,9 @@
     .update { grid-template-columns: 1fr; gap: 2px; }
     .bars { gap: 2px; }
   }
+  /* Inside the iPhone app (?embed=1): the app draws its own header. */
+  .embed header { display: none; }
+  html.embed .now { margin-top: 24px; }
   @media (prefers-reduced-motion: no-preference) {
     .dot, .state, .bar { transition: background-color .3s ease-out, color .3s ease-out; }
   }
@@ -107,6 +110,11 @@
 
 <script>
 (() => {
+  // Opened from the iPhone app's Support screen: no page header, and it's a phone, not a browser.
+  const embed = new URLSearchParams(location.search).has("embed");
+  if (embed) document.documentElement.classList.add("embed");
+  const where = embed ? "this phone" : "your browser";
+  document.getElementById("nowText").textContent = `Checking each part of hotseat from ${where} now.`;
   // The parts people see. Each is checked from the visitor's browser now, and
   // from outside every ~5 minutes (history.json, written by the GitHub check).
   const PARTS = [
@@ -207,7 +215,7 @@
     } else {
       dot.className = "dot up";
       $("nowTitle").textContent = "Everything is working";
-      $("nowText").textContent = `Checked from your browser at ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`;
+      $("nowText").textContent = `Checked from ${where} at ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`;
     }
   }
 
