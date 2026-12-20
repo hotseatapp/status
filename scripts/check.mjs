@@ -6,7 +6,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 const PARTS = [
   { id: "app", url: "https://app.hotseat.global/", ok: (r) => r.status === 200 },
   { id: "core", url: "https://app.hotseat.global/api/public/health", ok: (r) => r.status === 200 },
-  { id: "updates", url: "https://hotseat-updates.dane-6f4.workers.dev/", ok: (r) => r.status < 500 },
 ];
 
 async function state(p) {
