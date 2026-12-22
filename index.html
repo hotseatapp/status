@@ -53,6 +53,10 @@
   .bar.ok { background: #3f3f46; }
   .bar.bad { background: var(--hot); }
   .bar.none { background: var(--surface); }
+  /* What the bar colours mean (UX review A42). */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -4px 0 14px; font-size: 13px; color: var(--muted, #a1a1aa); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .bar { display: inline-block; width: 8px; height: 14px; }
   .scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 12px; margin-top: 6px; }
 
   .incident { padding: 20px 0; border-top: 1px solid var(--surface); }
@@ -95,6 +99,7 @@
 
   <section aria-labelledby="partsTitle">
     <h2 id="partsTitle">Each part, and the last 30 days</h2>
+    <div class="legend" aria-hidden="true"><span><i class="bar ok"></i>No problems</span><span><i class="bar bad"></i>Problem recorded</span><span><i class="bar none"></i>No checks yet</span></div>
     <div class="parts" id="parts"></div>
   </section>
 
@@ -104,7 +109,7 @@
   </section>
 </main>
 <footer>
-  The checks above run in your browser when you open this page. A separate check outside hotseat runs about every 5 minutes and records every problem in the last 30 days.
+  The checks above run <span id="whereRun">in your browser</span> when you open this page. A separate check outside hotseat runs about every 5 minutes and records every problem in the last 30 days.
   This page is hosted apart from hotseat, so it keeps working if hotseat is down. Questions: <a href="mailto:support@hotseat.agency">support@hotseat.agency</a>
 </footer>
 
@@ -113,7 +118,14 @@
   // Opened from the iPhone app's Support screen: no page header, and it's a phone, not a browser.
   const embed = new URLSearchParams(location.search).has("embed");
   if (embed) document.documentElement.classList.add("embed");
-  const where = embed ? "this phone" : "your browser";
+  // "in the app", not "this phone" or "your browser" (UX review A42).
+  const where = embed ? "the app" : "your browser";
+  if (embed) {
+    document.getElementById("whereRun").textContent = "in the app";
+    document.getElementById("nowText").textContent = "Checking each part of hotseat from the app now.";
+  }
+  // 24-hour times, like the app ("Paused until 10:39").
+  const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
   document.getElementById("nowText").textContent = `Checking each part of hotseat from ${where} now.`;
   // The parts people see. Each is checked from the visitor's browser now, and
   // from outside every ~5 minutes (history.json, written by the GitHub check).
@@ -126,7 +138,7 @@
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const fmt = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fmt = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", ...clock });
 
   // "up" or "down" for one part, checked from this browser. `outside` is the
   // outside check's latest state, used when the browser can reach the health
@@ -214,7 +226,7 @@
     } else {
       dot.className = "dot up";
       $("nowTitle").textContent = "Everything is working";
-      $("nowText").textContent = `Checked from ${where} at ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`;
+      $("nowText").textContent = `Checked from ${where} at ${new Date().toLocaleTimeString(undefined, clock)}.`;
     }
   }
 
